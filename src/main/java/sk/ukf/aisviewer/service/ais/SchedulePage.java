@@ -1,8 +1,6 @@
 package sk.ukf.aisviewer.service.ais;
 
 import org.openqa.selenium.*;
-import org.openqa.selenium.support.ui.ExpectedConditions;
-import org.openqa.selenium.support.ui.WebDriverWait;
 import sk.ukf.aisviewer.model.ScheduleEntry;
 
 import java.time.Duration;
@@ -18,6 +16,9 @@ import static sk.ukf.aisviewer.service.ais.AisSession.STUDENT_HOME_URL;
  * Pozn.: AIS parameter zl ignoruje a vždy vráti rozvrh aktuálneho semestra.
  */
 public class SchedulePage extends AisPage {
+    /** Čas hodiny „8:00 - 9:30“ (aj s bodkou a pomlčkou –); skupiny: hodina, minúta, hodina, minúta. */
+    private static final String TIME_RANGE = "(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})";
+
 
     public SchedulePage(AisSession session) {
         super(session);
@@ -52,7 +53,10 @@ public class SchedulePage extends AisPage {
                         log.info("Rozvrh URL: " + tryUrl);
                         break;
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    // skúša sa ďalšia adresa – chyba sa nesmie úplne stratiť
+                    log.log(Level.INFO, "Rozvrh na adrese " + tryUrl + " sa nepodarilo otvoriť.", e);
+                }
             }
 
             // 2. Záloha – odkaz „Rozvrh“ na domovskej stránke.
@@ -136,7 +140,7 @@ public class SchedulePage extends AisPage {
                             + "    var window = windows[i];"
                             + "    var timeNode = window.querySelector('.rozvrh-okienko > div:first-child');"
                             + "    var time = timeNode ? timeNode.textContent.trim() : '';"
-                            + "    var match = time.match(/(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})/);"
+                            + "    var match = time.match(/" + TIME_RANGE + "/);"
                             + "    if (!match) continue;"
                             + "    var shorthand = window.querySelector('.predmet-skratka');"
                             + "    var shorthandText = shorthand ? shorthand.textContent.trim() : '';"
@@ -159,7 +163,7 @@ public class SchedulePage extends AisPage {
 
             if (result instanceof List) {
                 for (String row : (List<String>) result) {
-                    String[] parts = row.split("\\|\\|\\|", -1);
+                    String[] parts = splitRow(row);
                     if (parts.length < 9) {
                         continue;
                     }
@@ -204,7 +208,7 @@ public class SchedulePage extends AisPage {
                 "    var cells = rows[r].querySelectorAll('td');" +
                 "    if (cells.length >= 4) {" +
                 "      var rowText = rows[r].textContent;" +
-                "      var timeMatch = rowText.match(/(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})/);" +
+                "      var timeMatch = rowText.match(/" + TIME_RANGE + "/);" +
                 "      if (!timeMatch) continue;" +
                 "      var dayText = '';" +
                 "      for (var c = 0; c < cells.length; c++) {" +
@@ -237,7 +241,7 @@ public class SchedulePage extends AisPage {
                 "    var el = events[i];" +
                 "    var text = el.textContent.trim();" +
                 "    if (text.length < 5) continue;" +
-                "    var tm = text.match(/(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})/);" +
+                "    var tm = text.match(/" + TIME_RANGE + "/);" +
                 "    if (!tm) continue;" +
                 "    var tf = tm[1].padStart(2,'0') + ':' + tm[2];" +
                 "    var tt = tm[3].padStart(2,'0') + ':' + tm[4];" +
@@ -270,7 +274,7 @@ public class SchedulePage extends AisPage {
                 "    if (el.children.length > 3) continue;" + // skip container elements
                 "    var text = el.textContent.trim();" +
                 "    if (text.length < 10 || text.length > 300) continue;" +
-                "    var tm = text.match(/(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})/);" +
+                "    var tm = text.match(/" + TIME_RANGE + "/);" +
                 "    if (!tm) continue;" +
                 "    var key = tm[0] + text.substring(0, 30);" +
                 "    if (seen[key]) continue; seen[key] = true;" +
@@ -293,7 +297,7 @@ public class SchedulePage extends AisPage {
             if (result instanceof List) {
                 List<String> rows = (List<String>) result;
                 for (String row : rows) {
-                    String[] parts = row.split("\\|\\|\\|", -1);
+                    String[] parts = splitRow(row);
                     if (parts.length >= 5) {
                         ScheduleEntry entry = new ScheduleEntry();
                         entry.setDay(parts[0].trim());
@@ -337,7 +341,7 @@ public class SchedulePage extends AisPage {
             // Look for patterns like: "Po 08:00-09:30 Názov predmetu"
             java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(
                     "(Po(?:ndelok)?|Ut(?:orok)?|St(?:reda)?|Št(?:vrtok)?|Pi(?:atok)?|So(?:bota)?)\\s+" +
-                    "(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})\\s+" +
+                    TIME_RANGE + "\\s+" +
                     "([^\\d][^\\n]{3,80})"
             );
             java.util.regex.Matcher matcher = pattern.matcher(text);

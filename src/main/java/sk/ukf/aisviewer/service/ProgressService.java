@@ -8,6 +8,7 @@ import sk.ukf.aisviewer.model.Subject;
 import sk.ukf.aisviewer.model.SubjectCategory;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -19,6 +20,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Záložka „Môj pokrok“: XP, hodnosti, achievementy a časová os semestrov.
@@ -33,6 +36,8 @@ public final class ProgressService {
     /** Hranice hodností ako podiel z „ideálneho“ XP pri ukončení (požadované kredity × priemerný násobok 2). */
     private static final double[] RANK_FACTORS = {0, .05, .12, .2, .3, .4, .5, .6, .7, .8, .9, 1.0};
     private static final DateTimeFormatter AIS_DATE = DateTimeFormatter.ofPattern("d.M.uuuu");
+    private static final Pattern EXAM_TIME = Pattern.compile("(\\d{1,2})[:.](\\d{2})");
+    private static final LocalTime EARLY_EXAM = LocalTime.of(8, 0);
 
     public enum Category {
         STUDY("Štúdium"), GRADES("Známky"), EXAMS("Skúšky"), DIRECTIONS("Smery");
@@ -349,9 +354,12 @@ public final class ProgressService {
                 bestWeek >= 3, Math.min(1.0, bestWeek / 3.0), "najviac " + bestWeek + " za týždeň", marathonDate));
 
         List<LocalDate> early = pastExams.stream()
-                .filter(exam -> exam.getTime() != null && !exam.getTime().isBlank()
-                        && exam.getTime().trim().compareTo("08:00") <= 0 && exam.getTime().trim().length() == 5)
-                .map(exam -> parseDate(exam.getDate())).sorted().toList();
+                .filter(exam -> {
+                    // čas ako čas, nie text: „8:00“ aj „7:30“ sa musia zarátať
+                    LocalTime time = parseTime(exam.getTime());
+                    return time != null && !time.isAfter(EARLY_EXAM);
+                })
+                .map(exam -> parseDate(exam.getDate())).filter(Objects::nonNull).sorted().toList();
         out.add(tieredByDates("early-bird", Category.EXAMS, "🌅", "Ranné vtáča",
                 "Skúšky o 8:00 alebo skôr (1 / 5 / 10)", early, new int[]{1, 5, 10}));
     }
@@ -506,17 +514,7 @@ public final class ProgressService {
     }
 
     private static double weightedAverage(List<Subject> subjects) {
-        double sum = 0;
-        int weight = 0;
-        for (Subject subject : subjects) {
-            double grade = subject.getGradeNumeric();
-            int credits = subject.getCreditsValue();
-            if (SubjectCompletionService.isCompleted(subject) && grade > 0 && credits > 0) {
-                sum += grade * credits;
-                weight += credits;
-            }
-        }
-        return weight > 0 ? sum / weight : 0;
+        return SubjectCompletionService.weightedAverage(subjects);
     }
 
     private static String academicYear(String enrollmentName) {
@@ -524,13 +522,29 @@ public final class ProgressService {
         return year.isBlank() ? "" : year;
     }
 
-    static LocalDate parseDate(String text) {
+    /** Dátum z AIS v tvare „15.01.2027“; pri prázdnom alebo inom texte null. */
+    public static LocalDate parseDate(String text) {
         if (text == null || text.isBlank()) return null;
         try {
             return LocalDate.parse(text.trim(), AIS_DATE);
         } catch (DateTimeParseException e) {
             return null;
         }
+    }
+
+    /** Začiatok skúšky z AIS, napr. „8:00“, „08:00“ alebo „8:00 - 10:00“; inak null. */
+    static LocalTime parseTime(String text) {
+        if (text == null) return null;
+        Matcher matcher = EXAM_TIME.matcher(text.trim());
+        if (!matcher.lookingAt()) return null;
+        int hour = Integer.parseInt(matcher.group(1));
+        int minute = Integer.parseInt(matcher.group(2));
+        return hour < 24 && minute < 60 ? LocalTime.of(hour, minute) : null;
+    }
+
+    /** Priemer známok na 2 desatinné miesta s čiarkou (napr. „1,50“) – rovnako vo všetkých záložkách. */
+    public static String formatAverage(double value) {
+        return format(value);
     }
 
     private static String key(String name) {

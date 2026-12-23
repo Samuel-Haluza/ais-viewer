@@ -1,7 +1,6 @@
 package sk.ukf.aisviewer.service.ais;
 
 import org.openqa.selenium.*;
-import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import sk.ukf.aisviewer.AppLog;
 
@@ -17,6 +16,14 @@ abstract class AisPage {
     protected final WebDriver driver;
     protected final WebDriverWait wait;
     protected final Logger log = AppLog.get(getClass());
+
+    /**
+     * Rozdelí riadok, ktorý JavaScript na stránke poskladal z polí oddelených „|||“.
+     * Prázdne polia na konci sa zachovajú (limit -1), aby sedel počet stĺpcov.
+     */
+    protected static String[] splitRow(String row) {
+        return row.split("\\|\\|\\|", -1);
+    }
 
     protected AisPage(AisSession session) {
         this.driver = session.driver();

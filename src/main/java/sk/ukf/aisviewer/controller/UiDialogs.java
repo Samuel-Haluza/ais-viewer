@@ -13,9 +13,7 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
-import java.util.List;
 import java.util.Optional;
-import sk.ukf.aisviewer.service.GradeChanges;
 import sk.ukf.aisviewer.service.ThemeManager;
 
 /**
@@ -25,8 +23,6 @@ import sk.ukf.aisviewer.service.ThemeManager;
 final class UiDialogs {
 
     private static final double TEXT_WIDTH = 380;
-    /** Najviac toľko riadkov v okne s novými hodnoteniami, aby sa zmestilo aj pri zväčšení 150 %. */
-    static final int MAX_GRADE_CHANGES = 10;
 
     private UiDialogs() {
     }
@@ -45,24 +41,6 @@ final class UiDialogs {
                         + "Heslo sa neukladá na disk, takže po reštarte aplikácie "
                         + "ho treba zadať znova.",
                 "Obnoviť", "Zrušiť", false);
-    }
-
-    /** Po obnovení údajov: zoznam nových alebo zmenených hodnotení. */
-    static void showGradeChanges(Window owner, List<GradeChanges.Change> changes) {
-        StringBuilder text = new StringBuilder();
-        // okno nemá posuvník – pri veľa zmenách by tlačidlo Zavrieť skončilo mimo obrazovky
-        int shown = Math.min(changes.size(), MAX_GRADE_CHANGES);
-        for (GradeChanges.Change change : changes.subList(0, shown)) {
-            text.append(change.subjectName()).append(": ").append(change.newGrade());
-            text.append(change.isNew() ? "  (nové)" : "  (predtým " + change.oldGrade() + ")");
-            text.append(System.lineSeparator());
-        }
-        if (changes.size() > shown) {
-            text.append("…a ďalšie ").append(changes.size() - shown)
-                    .append(". Všetky známky nájdeš v záložke Predmety.");
-        }
-        showNotice(owner, changes.size() == 1 ? "Nové hodnotenie" : "Nové hodnotenia (" + changes.size() + ")",
-                text.toString().trim(), "Zavrieť", null, false);
     }
 
     static void showInvalidPassword(Window owner) {

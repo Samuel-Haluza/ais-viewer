@@ -10,6 +10,7 @@ import sk.ukf.aisviewer.model.StudentInfo;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
 
 import static sk.ukf.aisviewer.service.ais.AisSession.START_URL;
 import static sk.ukf.aisviewer.service.ais.AisSession.STUDENT_HOME_URL;
@@ -60,7 +61,7 @@ public class LoginPage extends AisPage {
         try {
             String src = driver.getPageSource();
             int idx = src.indexOf(USER_NAME_ATTRIBUTE);
-            if (idx > 0) {
+            if (idx >= 0) {
                 int start = idx + USER_NAME_ATTRIBUTE.length();
                 int end = src.indexOf('"', start);
                 if (end > start) {
@@ -129,7 +130,7 @@ public class LoginPage extends AisPage {
                     log.info("Zápisný list: " + displayName + " (zl=" + zl + ")");
                 }
             } catch (Exception e) {
-                log.warning("Chyba pri hľadaní zápisného listu: " + e.getMessage());
+                log.log(Level.WARNING, "Chyba pri hľadaní zápisného listu.", e);
             }
         }
     }

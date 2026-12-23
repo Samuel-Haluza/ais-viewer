@@ -24,6 +24,7 @@ public class RecommendationService {
     public List<Recommendation> otherSubjects(StudyPlanCatalog catalog, List<Subject> aisSubjects,
                                               List<PlannedSubject> planned,
                                               StudyDirection primary, StudyDirection secondary) {
+        if (catalog == null || catalog.getSubjects() == null) return List.of(); // katalóg nie je dostupný
         Set<String> completed = completedCodes(catalog, aisSubjects);
         Set<String> plannedCodes = plannedCodes(planned);
         return catalog.getSubjects().stream()
@@ -41,6 +42,7 @@ public class RecommendationService {
     private List<Recommendation> recommendations(StudyPlanCatalog catalog, List<Subject> aisSubjects,
                                                  List<PlannedSubject> planned, SubjectType type,
                                                  boolean mandatory) {
+        if (catalog == null || catalog.getSubjects() == null) return List.of(); // katalóg nie je dostupný
         Set<String> completed = completedCodes(catalog, aisSubjects);
         Set<String> plannedCodes = plannedCodes(planned);
         return catalog.getSubjects().stream()
@@ -60,6 +62,7 @@ public class RecommendationService {
     public List<Recommendation> recommendations(StudyPlanCatalog catalog, List<Subject> aisSubjects,
                                                 List<PlannedSubject> planned,
                                                 StudyDirection primary, StudyDirection secondary) {
+        if (catalog == null || catalog.getSubjects() == null) return List.of(); // katalóg nie je dostupný
         Set<String> completed = completedCodes(catalog, aisSubjects);
         Set<String> plannedCodes = plannedCodes(planned);
         return catalog.getSubjects().stream()
@@ -142,8 +145,9 @@ public class RecommendationService {
     private Comparator<Recommendation> comparator() {
         return Comparator.comparingInt((Recommendation r) -> priority(r.getReason()))
                 .thenComparingInt(r -> r.getSubject().getRecommendedYear())
-                .thenComparing(r -> r.getSubject().getSemester().ordinal())
-                .thenComparing(r -> r.getSubject().getCode());
+                // predmet bez semestra alebo kódu (neúplný JSON) ide na koniec, nespadne
+                .thenComparing(r -> r.getSubject().getSemester(), Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(r -> r.getSubject().getCode(), Comparator.nullsLast(Comparator.naturalOrder()));
     }
 
     private int priority(RecommendationReason reason) {

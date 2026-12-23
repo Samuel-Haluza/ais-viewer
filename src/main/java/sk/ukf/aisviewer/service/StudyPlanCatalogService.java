@@ -1,30 +1,17 @@
 package sk.ukf.aisviewer.service;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import sk.ukf.aisviewer.model.*;
 
-import java.io.IOException;
-import java.io.Reader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.Locale;
 
 public class StudyPlanCatalogService {
-    private final Gson gson = new GsonBuilder().create();
-
     public Optional<StudyPlanCatalog> load(DegreeLevel degreeLevel, StudyForm studyForm) {
         String resource = resourceName(degreeLevel, studyForm);
-        InputStream stream = getClass().getResourceAsStream(resource);
-        if (stream == null) return Optional.empty();
-        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-            return Optional.ofNullable(gson.fromJson(reader, StudyPlanCatalog.class));
-        } catch (IOException | RuntimeException e) {
-            throw new IllegalStateException("Katalóg sa nepodarilo načítať: " + resource, e);
-        }
+        if (!AppJson.resourceExists(resource)) return Optional.empty();
+        return Optional.ofNullable(AppJson.readResource(resource, StudyPlanCatalog.class,
+                "Katalóg sa nepodarilo načítať: "));
     }
 
     public Optional<StudyPlanCatalog> loadForStudent(StudentInfo studentInfo) {
@@ -69,10 +56,5 @@ public class StudyPlanCatalogService {
                 .filter(subject -> SubjectCompletionService.normalizeCode(code)
                         .equals(SubjectCompletionService.normalizeCode(subject.getCode())))
                 .findFirst();
-    }
-
-    public List<CurriculumSubject> byType(StudyPlanCatalog catalog, SubjectType type) {
-        if (catalog == null) return List.of();
-        return catalog.getSubjects().stream().filter(subject -> subject.getType() == type).toList();
     }
 }

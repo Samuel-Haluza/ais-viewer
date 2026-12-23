@@ -31,6 +31,7 @@ public class SubjectsController {
     @FXML private Label optionalCreditsLabel;
     @FXML private Label electiveCreditsLabel;
     @FXML private ComboBox<String> semesterFilterCombo;
+    private static final String EMPTY_TEXT = "V tomto semestri tu nemáš žiadne predmety.";
     private List<Subject> allSubjects = List.of();
 
     @FXML
@@ -44,7 +45,11 @@ public class SubjectsController {
     }
 
     public void displaySubjects(List<Subject> subjects) {
-        allSubjects = subjects;
+        allSubjects = subjects == null ? List.of() : subjects; // null z poškodenej cache
+        // po úspešnom načítaní už nesmie ostať hláška „nepodarilo sa načítať“
+        for (TableView<Subject> table : List.of(mandatoryTable, optionalTable, electiveTable)) {
+            table.setPlaceholder(new Label(EMPTY_TEXT));
+        }
         refreshSubjectTables();
     }
 
@@ -87,14 +92,13 @@ public class SubjectsController {
         TableUi.hideWhenEmpty(teacherCol);
         table.getColumns().setAll(List.of(nameCol, abbrCol, creditsCol, semCol, typeCol, gradeCol, teacherCol));
         TableUi.columnWeights(table, 0.36, 0.09, 0.06, 0.06, 0.12, 0.14, 0.17);
-        table.setPlaceholder(new Label("V tomto semestri tu nemáš žiadne predmety."));
+        table.setPlaceholder(new Label(EMPTY_TEXT));
         TableUi.fitHeightToRows(table);
     }
 
     private static TableColumn<Subject, String> textColumn(String title, double width,
                                                            Function<Subject, String> value) {
-        TableColumn<Subject, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(data -> new SimpleStringProperty(value.apply(data.getValue())));
+        TableColumn<Subject, String> column = TableUi.textColumn(title, value);
         column.setPrefWidth(width);
         return column;
     }
@@ -135,17 +139,12 @@ public class SubjectsController {
 
         // Prázdne skupiny (napr. výberové predmety) sa skryjú – povinné ostanú vždy viditeľné.
         boolean anySubjects = !filteredSubjects.isEmpty();
-        setVisible(optionalGroup, !optional.isEmpty() || !anySubjects);
-        setVisible(electiveGroup, !elective.isEmpty());
+        TableUi.show(optionalGroup, !optional.isEmpty() || !anySubjects);
+        TableUi.show(electiveGroup, !elective.isEmpty());
     }
 
     private static int sumCredits(List<Subject> subjects) {
         return subjects.stream().mapToInt(Subject::getCreditsValue).sum();
-    }
-
-    private static void setVisible(VBox group, boolean visible) {
-        group.setVisible(visible);
-        group.setManaged(visible);
     }
 
     private boolean matchesSemester(Subject subject, String selectedSemester) {

@@ -5,7 +5,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import sk.ukf.aisviewer.model.Exam;
 import sk.ukf.aisviewer.model.ScheduleEntry;
@@ -31,7 +30,7 @@ public class LocalCacheService {
     private static final DateTimeFormatter TIMESTAMP_FORMAT =
             DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
-    private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    private final Gson gson = AppJson.PRETTY;
     private final Path cacheFile;
 
     public LocalCacheService() {
@@ -98,6 +97,11 @@ public class LocalCacheService {
 
         public Map<String, EnrollmentData> getEnrollmentData() {
             return enrollmentData;
+        }
+
+        /** Cache má študenta aj údaje aspoň jedného zápisného listu – dá sa zobraziť bez prihlásenia. */
+        public boolean hasStudentData() {
+            return studentInfo != null && enrollmentData != null && !enrollmentData.isEmpty();
         }
     }
 

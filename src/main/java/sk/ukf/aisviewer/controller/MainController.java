@@ -19,7 +19,6 @@ import sk.ukf.aisviewer.model.Subject;
 import sk.ukf.aisviewer.service.AisClient;
 import sk.ukf.aisviewer.service.LocalCacheService;
 import sk.ukf.aisviewer.service.AppTheme;
-import sk.ukf.aisviewer.service.GradeChanges;
 import sk.ukf.aisviewer.service.ThemeManager;
 
 import java.io.IOException;
@@ -64,8 +63,6 @@ public class MainController {
     private LocalCacheService.CacheSnapshot cacheSnapshot;
     private boolean dataDisplayed;
     private boolean syncInProgress;
-    /** Nové / zmenené známky zistené počas jednej synchronizácie. */
-    private final List<GradeChanges.Change> gradeChanges = new java.util.ArrayList<>();
     private int requiredCredits = 180;
 
     // Controllery záložiek – každá záložka má vlastný .fxml (fx:include v main.fxml).
@@ -144,8 +141,7 @@ public class MainController {
     private void applyTopBarLayout(double width) {
         compactTopBar = width > 0 && width < COMPACT_WIDTH;
         narrowTopBar = width > 0 && width < NARROW_WIDTH;
-        enrollmentLabel.setVisible(!compactTopBar);
-        enrollmentLabel.setManaged(!compactTopBar);
+        TableUi.show(enrollmentLabel, !compactTopBar);
         exportButton.setText(narrowTopBar ? "Export" : "Export CSV");
         refreshButton.setText(narrowTopBar ? "Obnoviť" : "Obnoviť údaje");
         enrollmentListCombo.setPrefWidth(width > 0 && width < 900 ? 150 : 180);
@@ -157,8 +153,7 @@ public class MainController {
     private void updateLastUpdatedLabel() {
         boolean show = !lastUpdatedText.isBlank() && !compactTopBar;
         lastUpdatedLabel.setText(lastUpdatedText);
-        lastUpdatedLabel.setVisible(show);
-        lastUpdatedLabel.setManaged(show);
+        TableUi.show(lastUpdatedLabel, show);
         refreshButton.setTooltip(new Tooltip("Obnoviť údaje z AIS"
                 + (lastUpdatedText.isBlank() ? "" : System.lineSeparator() + lastUpdatedText)));
     }
@@ -251,16 +246,24 @@ public class MainController {
     }
 
     private void startSynchronization(boolean initialLoad) {
-        if (syncInProgress || studentInfo == null || aisClient == null) return;
+        if (syncInProgress) return; // tlačidlo povolí prebiehajúca synchronizácia
+        // refreshWithCredentials tlačidlo zakázalo – pri každom skorom návrate ho treba znova povoliť
+        if (studentInfo == null || aisClient == null) {
+            refreshButton.setDisable(false);
+            if (!initialLoad) {
+                showSyncStatus("Údaje z AIS sa nepodarilo načítať. Skús ich obnoviť znova.", false);
+            }
+            return;
+        }
 
         List<String> enrollmentIds = studentInfo.getEnrollmentListIds();
         if (enrollmentIds == null || enrollmentIds.isEmpty()) {
+            refreshButton.setDisable(false);
             showNoDataMessage();
             return;
         }
 
         syncInProgress = true;
-        gradeChanges.clear();
         refreshButton.setDisable(true);
         if (!initialLoad) {
             enrollmentListCombo.getSelectionModel().selectFirst();
@@ -303,8 +306,8 @@ public class MainController {
                     });
                 } catch (Exception e) {
                     boolean isCurrent = i == 0;
-                    LOG.info("enrollment=" + enrollmentName + ", id="
-                            + enrollmentListId + ", loaded=false, error=" + e.getMessage());
+                    LOG.log(Level.WARNING, "enrollment=" + enrollmentName + ", id="
+                            + enrollmentListId + ", loaded=false", e);
                     Platform.runLater(() -> {
                         if (isCurrent && !dataDisplayed) {
                             showNoDataMessage();
@@ -328,10 +331,6 @@ public class MainController {
                     showSyncStatus("Niektoré staršie údaje sa nepodarilo načítať.", false);
                 } else if (synchronizationLoadedCurrent) {
                     showSyncStatus("Údaje boli aktualizované.", false);
-                }
-                if (!gradeChanges.isEmpty()) {
-                    showSyncStatus("Nové hodnotenia: " + gradeChanges.size(), false);
-                    UiDialogs.showGradeChanges(refreshButton.getScene().getWindow(), List.copyOf(gradeChanges));
                 }
             });
         });
@@ -424,8 +423,6 @@ public class MainController {
         } else {
             cacheSnapshot.setStudentInfo(studentInfo);
         }
-        LocalCacheService.EnrollmentData previous = cacheSnapshot.getEnrollmentData().get(enrollmentListId);
-        gradeChanges.addAll(GradeChanges.detect(previous == null ? null : previous.getSubjects(), subjects));
         cacheSnapshot.getEnrollmentData().put(enrollmentListId,
                 LocalCacheService.EnrollmentData.of(subjects, exams, scheduleEntries));
         LOG.info("enrollment=" + enrollmentName(enrollmentListId, -1)
@@ -439,7 +436,7 @@ public class MainController {
         try {
             cacheService.save(cacheSnapshot);
         } catch (IOException e) {
-            LOG.info("Cache sa nepodarilo uložiť: " + e.getMessage());
+            LOG.log(Level.WARNING, "Cache sa nepodarilo uložiť.", e);
         }
     }
 
@@ -453,12 +450,9 @@ public class MainController {
     }
 
     private String enrollmentName(String enrollmentId, int fallbackIndex) {
-        if (studentInfo != null && studentInfo.getEnrollmentListIds() != null
-                && studentInfo.getEnrollmentListNames() != null) {
-            int index = studentInfo.getEnrollmentListIds().indexOf(enrollmentId);
-            if (index >= 0 && index < studentInfo.getEnrollmentListNames().size()) {
-                return studentInfo.getEnrollmentListNames().get(index);
-            }
+        int index = studentInfo == null ? -1 : studentInfo.enrollmentNameIndex(enrollmentId);
+        if (index >= 0) {
+            return studentInfo.getEnrollmentListNames().get(index);
         }
         return fallbackIndex >= 0 ? "index-" + fallbackIndex : "unknown";
     }
@@ -483,10 +477,8 @@ public class MainController {
         dataStatusLabel.setText(message);
         dataStatusLabel.setTooltip(new Tooltip(message));
         // predtým bol label managed="false" → mal nulovú šírku a stav sa nikdy nezobrazil
-        dataStatusLabel.setVisible(true);
-        dataStatusLabel.setManaged(true);
-        syncProgressIndicator.setVisible(running);
-        syncProgressIndicator.setManaged(running);
+        TableUi.show(dataStatusLabel, true);
+        TableUi.show(syncProgressIndicator, running);
     }
 
     private void setLoadingState(String message) {
@@ -598,6 +590,7 @@ public class MainController {
                     startSynchronization(false);
                 });
             } catch (Exception e) {
+                LOG.log(Level.WARNING, "Obnovenie údajov z AIS zlyhalo.", e);
                 Platform.runLater(() -> {
                     refreshButton.setDisable(false);
                     showSyncStatus("Údaje sa nepodarilo načítať z AIS.", false);

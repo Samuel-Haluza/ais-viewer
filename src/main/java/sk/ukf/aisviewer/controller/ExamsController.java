@@ -8,10 +8,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import sk.ukf.aisviewer.model.Exam;
+import sk.ukf.aisviewer.service.ProgressService;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,7 +20,6 @@ import java.util.Locale;
 /** Záložka Skúšky – karty termínov rozdelené na nadchádzajúce a minulé. */
 public class ExamsController {
 
-    private static final DateTimeFormatter AIS_DATE = DateTimeFormatter.ofPattern("d.M.uuuu");
     private static final String[] MONTHS = {"január", "február", "marec", "apríl", "máj", "jún",
             "júl", "august", "september", "október", "november", "december"};
     private static final String[] DAYS = {"pondelok", "utorok", "streda", "štvrtok", "piatok", "sobota", "nedeľa"};
@@ -37,6 +35,7 @@ public class ExamsController {
     }
 
     void displayExams(List<Exam> exams, LocalDate today) {
+        if (exams == null) exams = List.of(); // null z poškodenej cache – zobrazí sa „žiadne termíny“
         upcomingBox.getChildren().clear();
         pastBox.getChildren().clear();
 
@@ -60,8 +59,8 @@ public class ExamsController {
 
         upcomingTitle.setText("Nadchádzajúce (" + upcoming.size() + ")");
         pastTitle.setText("Minulé termíny (" + past.size() + ")");
-        show(upcomingTitle, true);
-        show(pastTitle, true);
+        TableUi.show(upcomingTitle, true);
+        TableUi.show(pastTitle, true);
         if (past.isEmpty()) {
             Label none = new Label("Tu sa zobrazia termíny, ktoré už prebehli.");
             none.getStyleClass().add("empty-hint");
@@ -74,7 +73,7 @@ public class ExamsController {
             none.getStyleClass().add("empty-hint");
             upcomingBox.getChildren().add(none);
         }
-        show(examsStatusLabel, false);
+        TableUi.show(examsStatusLabel, false);
     }
 
     public void clear() {
@@ -84,12 +83,12 @@ public class ExamsController {
 
     public void showLoading(String message) {
         examsStatusLabel.setText(message);
-        show(examsStatusLabel, true);
+        TableUi.show(examsStatusLabel, true);
     }
 
     public void showUnavailable() {
         examsStatusLabel.setText("Údaje sa nepodarilo načítať z AIS.");
-        show(examsStatusLabel, true);
+        TableUi.show(examsStatusLabel, true);
     }
 
     private HBox createCard(Exam exam, LocalDate today, boolean past) {
@@ -146,13 +145,9 @@ public class ExamsController {
         return "pred " + (-days) + " dňami";
     }
 
+    /** Dátum z AIS („15.01.2027“) – rovnaké čítanie ako v ProgressService. */
     static LocalDate parseDate(String text) {
-        if (text == null || text.isBlank()) return null;
-        try {
-            return LocalDate.parse(text.trim(), AIS_DATE);
-        } catch (DateTimeParseException e) {
-            return null;
-        }
+        return ProgressService.parseDate(text);
     }
 
     private static String statusStyle(String status) {
@@ -174,8 +169,4 @@ public class ExamsController {
         return region;
     }
 
-    private static void show(Label label, boolean visible) {
-        label.setVisible(visible);
-        label.setManaged(visible);
-    }
 }

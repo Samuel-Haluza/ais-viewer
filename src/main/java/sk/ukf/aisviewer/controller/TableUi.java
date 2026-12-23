@@ -1,6 +1,8 @@
 package sk.ukf.aisviewer.controller;
 
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -10,8 +12,12 @@ import javafx.util.Callback;
 import sk.ukf.aisviewer.model.Subject;
 
 import java.util.Locale;
+import java.util.function.Function;
 
-/** Spoločné úpravy tabuliek: výška podľa počtu riadkov, farebná známka, tooltip pri orezanom texte. */
+/**
+ * Spoločné úpravy tabuliek (výška podľa počtu riadkov, farebná známka, tooltip pri orezanom texte)
+ * a drobné pomocné metódy pre UI.
+ */
 final class TableUi {
 
     static final double ROW_HEIGHT = 30;
@@ -20,6 +26,19 @@ final class TableUi {
     private static final String WEIGHT_KEY = "ais.columnWeight";
 
     private TableUi() {
+    }
+
+    /** Textový stĺpec, ktorého hodnotu vypočíta {@code value} z položky riadka. */
+    static <S> TableColumn<S, String> textColumn(String title, Function<S, String> value) {
+        TableColumn<S, String> column = new TableColumn<>(title);
+        column.setCellValueFactory(data -> new SimpleStringProperty(value.apply(data.getValue())));
+        return column;
+    }
+
+    /** Zobrazí alebo skryje prvok aj s jeho miestom v rozložení (visible + managed). */
+    static void show(Node node, boolean shown) {
+        node.setVisible(shown);
+        node.setManaged(shown);
     }
 
     /**

@@ -34,10 +34,14 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.prefs.Preferences;
+import sk.ukf.aisviewer.AppLog;
 
 /** Záložka „Môj pokrok“ – hodnosť, XP, úspechy a časová os semestrov. */
 public class ProgressController {
+    private static final Logger LOG = AppLog.get(ProgressController.class);
 
     /** Stupne úspechov ako rímske číslice (namiesto emoji medailí). */
     private static final String[] TIERS = {"I", "II", "III"};
@@ -259,7 +263,7 @@ public class ProgressController {
 
     private VBox gradesTile(ProgressService.Report report) {
         Label value = new Label(report.average() > 0
-                ? "Ø " + String.format("%.2f", report.average()) : "bez známok");
+                ? "Ø " + ProgressService.formatAverage(report.average()) : "bez známok");
         value.getStyleClass().add("tile-value");
         var counts = report.gradeCounts();
         int max = counts.values().stream().mapToInt(Integer::intValue).max().orElse(1);
@@ -571,13 +575,10 @@ public class ProgressController {
         List<ProgressService.EnrollmentInput> inputs = new ArrayList<>();
         if (snapshot != null && snapshot.getEnrollmentData() != null && studentInfo != null
                 && studentInfo.getEnrollmentListIds() != null) {
-            List<String> ids = new ArrayList<>(studentInfo.getEnrollmentListIds());
-            List<String> names = studentInfo.getEnrollmentListNames();
-            ids.sort(Comparator.comparingInt(id -> EnrollmentName.startYear(nameOf(id, studentInfo, names))));
-            for (String id : ids) {
+            for (String id : studentInfo.enrollmentIdsOldestFirst()) {
                 LocalCacheService.EnrollmentData data = snapshot.getEnrollmentData().get(id);
                 if (data != null) {
-                    inputs.add(new ProgressService.EnrollmentInput(nameOf(id, studentInfo, names),
+                    inputs.add(new ProgressService.EnrollmentInput(studentInfo.enrollmentNameOrId(id),
                             data.getSubjects(), data.getExams()));
                 }
             }
@@ -588,15 +589,11 @@ public class ProgressController {
         return inputs;
     }
 
-    private static String nameOf(String id, StudentInfo info, List<String> names) {
-        int index = info.getEnrollmentListIds().indexOf(id);
-        return names != null && index >= 0 && index < names.size() ? names.get(index) : id;
-    }
-
     private StudyPlanCatalog loadCatalog(StudentInfo studentInfo) {
         try {
             return studentInfo == null ? null : catalogService.loadForStudent(studentInfo).orElse(null);
         } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "Katalóg študijného plánu sa nepodarilo načítať.", e);
             return null;
         }
     }

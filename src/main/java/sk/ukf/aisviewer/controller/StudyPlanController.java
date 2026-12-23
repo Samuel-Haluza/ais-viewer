@@ -9,16 +9,15 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
-import sk.ukf.aisviewer.service.ThemeManager;
 import sk.ukf.aisviewer.model.*;
 import sk.ukf.aisviewer.service.*;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Optional;
+import java.util.function.Function;
 
 public class StudyPlanController {
     private static final Logger LOG = AppLog.get(StudyPlanController.class);
@@ -40,6 +39,8 @@ public class StudyPlanController {
     private final SubjectInfoService subjectInfoService = new SubjectInfoService();
     private UserStudyPlan plan;
     private StudyPlanCatalog catalog;
+    /** Počas nastavovania smerov z kódu sa nemá spúšťať directionsChanged. */
+    private boolean updatingCombos;
     private List<Subject> completedSubjects = List.of();
 
     @FXML
@@ -97,7 +98,13 @@ public class StudyPlanController {
                        LocalCacheService.CacheSnapshot snapshot) {
         DegreeLevel level = catalogService.resolveDegreeLevel(studentInfo);
         StudyForm form = catalogService.resolveStudyForm(studentInfo);
-        catalog = catalogService.load(level, form).orElse(null);
+        try {
+            catalog = catalogService.load(level, form).orElse(null);
+        } catch (RuntimeException e) {
+            // poškodený katalóg nesmie zabrániť otvoreniu hlavného okna
+            LOG.log(Level.WARNING, "Katalóg študijného plánu sa nepodarilo načítať.", e);
+            catalog = null;
+        }
         LOG.fine("degreeLevel=" + level + ", studyForm=" + form
                 + ", catalog=" + catalogService.resourceName(level, form)
                 + ", subjects=" + (catalog == null ? 0 : catalog.getSubjects().size()));
@@ -109,8 +116,14 @@ public class StudyPlanController {
             clearTables();
             return;
         }
-        primaryDirectionCombo.getSelectionModel().select(plan.getPrimaryDirection());
-        secondaryDirectionCombo.getSelectionModel().select(plan.getSecondaryDirection());
+        // výber z kódu spúšťa setOnAction – bez príznaku by sa plán pri každom update 2× uložil
+        updatingCombos = true;
+        try {
+            primaryDirectionCombo.getSelectionModel().select(plan.getPrimaryDirection());
+            secondaryDirectionCombo.getSelectionModel().select(plan.getSecondaryDirection());
+        } finally {
+            updatingCombos = false;
+        }
         refresh();
     }
 
@@ -189,7 +202,7 @@ public class StudyPlanController {
     }
 
     private void directionsChanged() {
-        if (plan == null) return;
+        if (plan == null || updatingCombos) return;
         try {
             userPlanService.setDirections(plan, primaryDirectionCombo.getValue(),
                     secondaryDirectionCombo.getValue());
@@ -202,20 +215,27 @@ public class StudyPlanController {
     private void saveAndRefresh() {
         try {
             userPlanService.save(plan);
-            refresh();
         } catch (IOException | RuntimeException e) {
+            LOG.log(Level.WARNING, "Plán sa nepodarilo uložiť.", e);
             statusLabel.setText("Plán sa nepodarilo uložiť: " + e.getMessage());
+            return;
         }
+        // chyba pri prepočte nie je chyba ukladania – preto mimo try vyššie
+        refresh();
     }
 
     private void refresh() {
+        if (catalog == null) {
+            // bez katalógu sa nedá nič prepočítať (smer sa dá zmeniť, plán sa uloží)
+            clearTables();
+            return;
+        }
         List<PlannedSubject> planned = plan.getPlannedSubjects();
         List<Recommendation> mandatory = recommendationService.mandatory(catalog, completedSubjects, planned);
         mandatoryTable.setItems(FXCollections.observableArrayList(mandatory));
         List<Recommendation> recommendations = recommendationService.recommendations(
                 catalog, completedSubjects, planned, plan.getPrimaryDirection(),
                 plan.getSecondaryDirection());
-        logCandidateDecisions(mandatory, recommendations);
         recommendationTable.setItems(FXCollections.observableArrayList(
                 recommendations));
         plannedTable.setItems(FXCollections.observableArrayList(planned));
@@ -228,87 +248,26 @@ public class StudyPlanController {
         statusLabel.setText("");
     }
 
-    private void logCandidateDecisions(List<Recommendation> mandatory,
-                                       List<Recommendation> recommendations) {
-        if (!LOG.isLoggable(Level.FINE)) return; // diagnostika len s -Dais.debug=true
-        Set<String> completedCodes = recommendationService.completedCodes(catalog, completedSubjects);
-        List<Recommendation> allPvp = recommendationService.otherSubjects(
-                catalog, completedSubjects, plan.getPlannedSubjects(),
-                plan.getPrimaryDirection(), plan.getSecondaryDirection());
-        Set<String> visible = new HashSet<>();
-        mandatory.forEach(item -> visible.add(
-                SubjectCompletionService.extractSubjectAbbreviation(item.getSubject().getCode())));
-        recommendations.forEach(item -> visible.add(
-                SubjectCompletionService.extractSubjectAbbreviation(item.getSubject().getCode())));
-        allPvp.forEach(item -> visible.add(
-                SubjectCompletionService.extractSubjectAbbreviation(item.getSubject().getCode())));
-        catalog.getSubjects().forEach(subject -> {
-            String code = SubjectCompletionService.extractSubjectAbbreviation(subject.getCode());
-            boolean completed = completedCodes.contains(code);
-            boolean displayed = visible.contains(code);
-            completedSubjects.stream()
-                    .filter(ais -> similarName(ais.getName(), subject.getName()))
-                    .forEach(ais -> LOG.fine("curriculum="
-                            + subject.getCode() + ", aisOriginal=[" + ais.getAbbreviation()
-                            + "], aisName=[" + ais.getName() + "], codePresent="
-                            + (ais.getAbbreviation() != null && !ais.getAbbreviation().isBlank())
-                            + ", fallbackByNameUsed=false"));
-            completedSubjects.stream()
-                    .filter(SubjectCompletionService::isCompleted)
-                    .filter(ais -> recommendationService.codesEquivalent(ais.getAbbreviation(), subject))
-                    .forEach(ais -> LOG.fine("curriculum="
-                            + subject.getCode() + ", aisOriginal=[" + ais.getAbbreviation()
-                            + "], aisNormalized=[" + normalize(ais.getAbbreviation())
-                            + "], extractedCurriculumAbbreviation=[" + code
-                            + "], currentCodeMatch="
-                            + normalize(ais.getAbbreviation()).equals(code)
-                            + ", equivalentCodeMatch=" + subject.getEquivalentCodes().stream()
-                            .map(SubjectCompletionService::extractSubjectAbbreviation)
-                            .anyMatch(normalize(ais.getAbbreviation())::equals)
-                            + ", " + SubjectCompletionService.decisionDetails(ais)));
-            LOG.fine("curriculum code=[" + subject.getCode()
-                    + "], name=[" + subject.getName() + "], equivalentCodes="
-                    + subject.getEquivalentCodes() + ", type=" + subject.getType()
-                    + ", extractedCurriculumAbbreviation=[" + code
-                    + "], normalizedCurriculumCode=[" + code + "], completedCodesContains="
-                    + completed + ", insertedIntoResult=" + displayed);
-        });
-    }
-
-    private boolean similarName(String left, String right) {
-        if (left == null || right == null) return false;
-        String normalizedLeft = left.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
-        String normalizedRight = right.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
-        return !normalizedLeft.isBlank() && !normalizedRight.isBlank()
-                && (normalizedLeft.contains(normalizedRight)
-                || normalizedRight.contains(normalizedLeft));
-    }
-
     private void configureTables() {
         addMandatoryColumns();
         addRecommendationColumns();
-        TableColumn<PlannedSubject, String> subject = new TableColumn<>("Predmet");
-        subject.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                catalogService.findByCode(catalog, data.getValue().getSubjectCode())
+        TableColumn<PlannedSubject, String> subject = TableUi.textColumn("Predmet",
+                planned -> catalogService.findByCode(catalog, planned.getSubjectCode())
                         .map(CurriculumSubject::getName)
-                        .orElse("Neznámy predmet")));
-        TableColumn<PlannedSubject, String> code = new TableColumn<>("Kód");
-        code.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getSubjectCode()));
-        TableColumn<PlannedSubject, String> credits = new TableColumn<>("Kr.");
+                        .orElse("Neznámy predmet"));
+        TableColumn<PlannedSubject, String> code = TableUi.textColumn("Kód", PlannedSubject::getSubjectCode);
+        TableColumn<PlannedSubject, String> credits = TableUi.textColumn("Kr.",
+                planned -> catalogService.findByCode(catalog, planned.getSubjectCode())
+                        .map(subjectItem -> String.valueOf(subjectItem.getCredits()))
+                        .orElse("0"));
         TableUi.numeric(credits);
         TableUi.code(code);
-        credits.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                catalogService.findByCode(catalog, data.getValue().getSubjectCode())
-                        .map(subjectItem -> String.valueOf(subjectItem.getCredits()))
-                        .orElse("0")));
-        TableColumn<PlannedSubject, String> year = new TableColumn<>("Ročník");
-        year.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                String.valueOf(data.getValue().getPlannedYear())));
-        TableColumn<PlannedSubject, String> semester = new TableColumn<>("Semester");
-        semester.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                semesterText(data.getValue().getPlannedSemester())));
-        TableColumn<PlannedSubject, Void> info = plannedInfoColumn();
+        TableColumn<PlannedSubject, String> year = TableUi.textColumn("Ročník",
+                planned -> String.valueOf(planned.getPlannedYear()));
+        TableColumn<PlannedSubject, String> semester = TableUi.textColumn("Semester",
+                planned -> semesterText(planned.getPlannedSemester()));
+        TableColumn<PlannedSubject, Void> info = infoColumn(planned -> catalog == null ? Optional.empty()
+                : catalogService.findByCode(catalog, planned.getSubjectCode()));
         plannedTable.getColumns().setAll(subject, code, credits, year, semester, info);
         // Predmet | Kr. | Kedy | Detail   …   podiely zo šírky tabuľky
         TableUi.columnWeights(mandatoryTable, 0.50, 0.10, 0.32, 0.08);
@@ -345,54 +304,40 @@ public class StudyPlanController {
 
 
     private void addMandatoryColumns() {
-        TableColumn<Recommendation, String> subject = new TableColumn<>("Predmet");
-        subject.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getSubject().getName()));
-        TableColumn<Recommendation, String> credits = new TableColumn<>("Kr.");
-        credits.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                String.valueOf(data.getValue().getSubject().getCredits())));
-        TableUi.numeric(credits);
-        TableColumn<Recommendation, String> semester = semesterColumn();
-        mandatoryTable.getColumns().setAll(subject, credits, semester, infoColumn());
+        mandatoryTable.getColumns().setAll(nameColumn(), creditsColumn(), semesterColumn(),
+                recommendationInfoColumn());
     }
 
     private void addRecommendationColumns() {
-        TableColumn<Recommendation, String> subject = new TableColumn<>("Predmet");
-        subject.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getSubject().getName() + " (" + data.getValue().getSubject().getCode() + ")"));
-        TableColumn<Recommendation, String> credits = new TableColumn<>("Kr.");
-        credits.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                String.valueOf(data.getValue().getSubject().getCredits())));
+        TableColumn<Recommendation, String> subject = TableUi.textColumn("Predmet",
+                item -> item.getSubject().getName() + " (" + item.getSubject().getCode() + ")");
+        TableColumn<Recommendation, String> reason = TableUi.textColumn("Prečo odporúčame",
+                item -> reasonText(item.getReason()));
+        recommendationTable.getColumns().setAll(subject, creditsColumn(), semesterColumn(), reason,
+                recommendationInfoColumn());
+    }
+
+    private TableColumn<Recommendation, String> nameColumn() {
+        return TableUi.textColumn("Predmet", item -> item.getSubject().getName());
+    }
+
+    private TableColumn<Recommendation, String> creditsColumn() {
+        TableColumn<Recommendation, String> credits = TableUi.textColumn("Kr.",
+                item -> String.valueOf(item.getSubject().getCredits()));
         TableUi.numeric(credits);
-        TableColumn<Recommendation, String> semester = semesterColumn();
-        TableColumn<Recommendation, String> reason = new TableColumn<>("Prečo odporúčame");
-        reason.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                reasonText(data.getValue().getReason())));
-        recommendationTable.getColumns().setAll(subject, credits, semester, reason, infoColumn());
+        return credits;
     }
 
     private TableColumn<Recommendation, String> semesterColumn() {
-        TableColumn<Recommendation, String> semester = new TableColumn<>("Kedy");
-        semester.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                yearText(data.getValue().getSubject().getRecommendedYear()) + ", "
-                        + semesterText(data.getValue().getSubject().getSemester())));
-        return semester;
+        return TableUi.textColumn("Kedy", item -> yearText(item.getSubject().getRecommendedYear()) + ", "
+                + semesterText(item.getSubject().getSemester()));
     }
 
     private void addDialogColumns(TableView<Recommendation> table) {
-        TableColumn<Recommendation, String> subject = new TableColumn<>("Predmet");
-        subject.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getSubject().getName()));
-        TableColumn<Recommendation, String> code = new TableColumn<>("Kód");
-        code.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                data.getValue().getSubject().getCode()));
-        TableColumn<Recommendation, String> credits = new TableColumn<>("Kr.");
-        credits.setCellValueFactory(data -> new javafx.beans.property.SimpleStringProperty(
-                String.valueOf(data.getValue().getSubject().getCredits())));
-        TableUi.numeric(credits);
+        TableColumn<Recommendation, String> code = TableUi.textColumn("Kód", item -> item.getSubject().getCode());
         TableUi.code(code);
-        TableColumn<Recommendation, String> semester = semesterColumn();
-        table.getColumns().setAll(subject, code, credits, semester, infoColumn());
+        table.getColumns().setAll(nameColumn(), code, creditsColumn(), semesterColumn(),
+                recommendationInfoColumn());
         TableUi.columnWeights(table, 0.42, 0.16, 0.07, 0.24, 0.11);
     }
 
@@ -401,39 +346,22 @@ public class StudyPlanController {
         return year > 0 ? year + ". ročník" : "Záver štúdia";
     }
 
-    private TableColumn<Recommendation, Void> infoColumn() {
-        TableColumn<Recommendation, Void> column = new TableColumn<>("");
-        column.setCellFactory(table -> new TableCell<>() {
-            private final Button button = new Button("Detail");
-            {
-                button.getStyleClass().add("table-info-button");
-                button.setTooltip(new Tooltip("Informačný list predmetu (alebo dvojklik na riadok)"));
-                button.setOnAction(event -> {
-                    Recommendation recommendation = getTableView().getItems().get(getIndex());
-                    openSubjectInfo(recommendation.getSubject());
-                });
-            }
-
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                setGraphic(empty ? null : button);
-            }
-        });
-        return column;
+    private TableColumn<Recommendation, Void> recommendationInfoColumn() {
+        return infoColumn(item -> Optional.ofNullable(item.getSubject()));
     }
 
-    private TableColumn<PlannedSubject, Void> plannedInfoColumn() {
-        TableColumn<PlannedSubject, Void> column = new TableColumn<>("");
+    /** Stĺpec s tlačidlom Detail; {@code subjectOf} povie, ktorý predmet z katalógu riadok zobrazuje. */
+    private <T> TableColumn<T, Void> infoColumn(Function<T, Optional<CurriculumSubject>> subjectOf) {
+        TableColumn<T, Void> column = new TableColumn<>("");
         column.setCellFactory(table -> new TableCell<>() {
             private final Button button = new Button("Detail");
             {
                 button.getStyleClass().add("table-info-button");
                 button.setTooltip(new Tooltip("Informačný list predmetu (alebo dvojklik na riadok)"));
                 button.setOnAction(event -> {
-                    PlannedSubject planned = getTableView().getItems().get(getIndex());
-                    catalogService.findByCode(catalog, planned.getSubjectCode())
-                            .ifPresent(StudyPlanController.this::openSubjectInfo);
+                    // riadok namiesto getIndex() – index môže byť po zmene zoznamu mimo rozsahu
+                    T item = getTableRow() == null ? null : getTableRow().getItem();
+                    if (item != null) subjectOf.apply(item).ifPresent(StudyPlanController.this::openSubjectInfo);
                 });
             }
 
@@ -451,38 +379,8 @@ public class StudyPlanController {
     }
 
     private String semesterText(Semester semester) {
-        return switch (semester) {
-            case WINTER -> "zimný";
-            case SUMMER -> "letný";
-            case BOTH -> "zimný alebo letný";
-        };
-    }
-
-    private String prerequisiteText(Recommendation recommendation) {
-        PrerequisiteStatus status = recommendation.getPrerequisiteStatus();
-        if (status == PrerequisiteStatus.NO_PREREQUISITE) return "Bez prerekvizity";
-        String names = recommendation.getSubject().getPrerequisiteCodes().stream()
-                .map(this::prerequisiteName)
-                .filter(name -> !name.isBlank())
-                .reduce((left, right) -> left + ", " + right)
-                .orElse("");
-        return (status == PrerequisiteStatus.SATISFIED ? "Splnené" : "Nesplnené")
-                + (names.isBlank() ? "" : ": " + names);
-    }
-
-    private String prerequisiteName(String code) {
-        String normalized = normalize(code);
-        return catalog.getSubjects().stream()
-                .filter(subject -> normalize(subject.getCode()).equals(normalized))
-                .map(CurriculumSubject::getName)
-                .findFirst()
-                .orElse(code);
-    }
-
-    private Set<String> codes(List<Recommendation> recommendations) {
-        Set<String> result = new HashSet<>();
-        recommendations.forEach(item -> result.add(normalize(item.getSubject().getCode())));
-        return result;
+        String text = SubjectInfoDialog.semesterText(semester);
+        return text == null ? "—" : text; // plán alebo katalóg bez semestra nesmie zhodiť tabuľku
     }
 
     private String normalize(String code) {

@@ -68,7 +68,8 @@ public class AisClient {
             loginPage.discoverEnrollments(currentStudent);
             logEnrollments();
 
-            if (cachedSnapshot != null) {
+            // len cache toho istého študenta – inak by sa k novému študentovi uložili cudzie známky
+            if (cacheLoaded) {
                 cachedSnapshot.setStudentInfo(currentStudent);
                 try {
                     cacheService.save(cachedSnapshot);

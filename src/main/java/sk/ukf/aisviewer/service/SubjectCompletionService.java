@@ -2,9 +2,30 @@ package sk.ukf.aisviewer.service;
 
 import sk.ukf.aisviewer.model.Subject;
 
+import java.util.List;
 import java.util.Locale;
 
 public final class SubjectCompletionService {
+
+    /**
+     * Vážený priemer splnených predmetov (známka × kredity / kredity). Predmety bez známky
+     * alebo bez kreditov sa nerátajú. Vráti 0, ak niet žiadneho predmetu so známkou.
+     * Spoločný pre záložky Kredity aj Môj pokrok, aby ukazovali rovnaké číslo.
+     */
+    public static double weightedAverage(List<Subject> subjects) {
+        double sum = 0;
+        int weight = 0;
+        for (Subject subject : subjects) {
+            double grade = subject.getGradeNumeric();
+            int credits = subject.getCreditsValue();
+            if (isCompleted(subject) && grade > 0 && credits > 0) {
+                sum += grade * credits;
+                weight += credits;
+            }
+        }
+        return weight > 0 ? sum / weight : 0;
+    }
+
     private SubjectCompletionService() {
     }
 

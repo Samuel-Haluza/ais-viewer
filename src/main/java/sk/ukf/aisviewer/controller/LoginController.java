@@ -9,8 +9,13 @@ import javafx.scene.control.TextField;
 import sk.ukf.aisviewer.App;
 import sk.ukf.aisviewer.service.AisClient;
 import sk.ukf.aisviewer.service.LocalCacheService;
+import sk.ukf.aisviewer.AppLog;
+
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class LoginController {
+    private static final Logger LOG = AppLog.get(LoginController.class);
 
     @FXML private TextField usernameField;
     @FXML private PasswordField passwordField;
@@ -19,8 +24,7 @@ public class LoginController {
 
     @FXML
     public void initialize() {
-        statusLabel.setVisible(false);
-        statusLabel.setManaged(false);
+        TableUi.show(statusLabel, false);
         passwordField.setOnAction(event -> handleLogin());
         usernameField.setOnAction(event -> passwordField.requestFocus());
     }
@@ -37,9 +41,7 @@ public class LoginController {
 
         LocalCacheService.CacheSnapshot snapshot =
                 new LocalCacheService().load().orElse(null);
-        boolean usableCache = snapshot != null && snapshot.getStudentInfo() != null
-                && snapshot.getEnrollmentData() != null
-                && !snapshot.getEnrollmentData().isEmpty();
+        boolean usableCache = snapshot != null && snapshot.hasStudentData();
         if (!usableCache && !UiDialogs.showFirstLoginNotice(loginButton.getScene().getWindow())) {
             return;
         }
@@ -61,6 +63,7 @@ public class LoginController {
                             MainController.setRuntimePassword(password);
                             App.showMainScreen();
                         } catch (Exception e) {
+                            LOG.log(Level.WARNING, "Hlavné okno sa nepodarilo otvoriť.", e);
                             showError("Hlavné okno sa nepodarilo otvoriť: " + e.getMessage());
                             enableControls();
                         }
@@ -70,6 +73,8 @@ public class LoginController {
                     }
                 });
             } catch (Exception e) {
+                // v logu sa tak odlíši výpadok siete od chyby v programe
+                LOG.log(Level.WARNING, "Prihlásenie do AIS zlyhalo.", e);
                 Platform.runLater(() -> {
                     showError("K AIS sa nepodarilo pripojiť. Skontroluj internet a skús znova.");
                     enableControls();
@@ -81,19 +86,19 @@ public class LoginController {
     }
 
     private void showError(String message) {
-        statusLabel.setText(message);
-        statusLabel.getStyleClass().removeAll("info-label");
-        statusLabel.getStyleClass().add("error-label");
-        statusLabel.setVisible(true);
-        statusLabel.setManaged(true);
+        showStatus(message, true);
     }
 
     private void showInfo(String message) {
+        showStatus(message, false);
+    }
+
+    /** Stav pod formulárom: chyba (červená) alebo informácia; trieda druhého typu sa odstráni. */
+    private void showStatus(String message, boolean error) {
         statusLabel.setText(message);
-        statusLabel.getStyleClass().removeAll("error-label");
-        statusLabel.getStyleClass().add("info-label");
-        statusLabel.setVisible(true);
-        statusLabel.setManaged(true);
+        statusLabel.getStyleClass().removeAll(error ? "info-label" : "error-label");
+        statusLabel.getStyleClass().add(error ? "error-label" : "info-label");
+        TableUi.show(statusLabel, true);
     }
 
     private void enableControls() {

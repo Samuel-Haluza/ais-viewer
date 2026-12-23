@@ -1,8 +1,6 @@
 package sk.ukf.aisviewer.service.ais;
 
 import org.openqa.selenium.*;
-import org.openqa.selenium.support.ui.ExpectedConditions;
-import org.openqa.selenium.support.ui.WebDriverWait;
 import sk.ukf.aisviewer.model.Subject;
 import sk.ukf.aisviewer.model.SubjectCategory;
 
@@ -160,7 +158,7 @@ public class SubjectsPage extends AisPage {
                 List<String> rows = (List<String>) result;
                 log.warning("JS našiel " + rows.size() + " predmetov");
                 for (String row : rows) {
-                    String[] parts = row.split("\\|\\|\\|", -1);
+                    String[] parts = splitRow(row);
                     if (parts.length >= 8) {
                         String category = parts[0].trim();
                         String code = parts[1].trim();
@@ -221,7 +219,7 @@ public class SubjectsPage extends AisPage {
                 }
             }
         } catch (Exception e) {
-            log.log(Level.FINE, "Detail chyby", e);
+            log.log(Level.WARNING, "Predmety z tabuľky sa nepodarilo načítať.", e);
         }
         return subjects;
     }
@@ -273,7 +271,7 @@ public class SubjectsPage extends AisPage {
                 } catch (StaleElementReferenceException ignored) {}
             }
         } catch (Exception e) {
-            log.log(Level.FINE, "Detail chyby", e);
+            log.log(Level.WARNING, "Predmety z riadkov stránky sa nepodarilo načítať.", e);
         }
         return subjects;
     }

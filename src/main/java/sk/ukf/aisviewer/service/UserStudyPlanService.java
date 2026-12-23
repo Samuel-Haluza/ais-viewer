@@ -1,7 +1,6 @@
 package sk.ukf.aisviewer.service;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import sk.ukf.aisviewer.model.*;
 
@@ -9,9 +8,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import sk.ukf.aisviewer.AppLog;
 
 public class UserStudyPlanService {
-    private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    private static final Logger LOG = AppLog.get(UserStudyPlanService.class);
+    private final Gson gson = AppJson.PRETTY;
     private final Path planFile;
 
     public UserStudyPlanService() {
@@ -27,10 +30,30 @@ public class UserStudyPlanService {
         try {
             UserStudyPlan plan = gson.fromJson(
                     Files.readString(planFile, StandardCharsets.UTF_8), UserStudyPlan.class);
-            return plan == null ? new UserStudyPlan() : plan;
+            if (plan == null) return new UserStudyPlan();
+            // Gson obchádza setter – null zoznam a položky bez kódu by neskôr spôsobili NPE
+            plan.setPlannedSubjects(plan.getPlannedSubjects());
+            plan.getPlannedSubjects().removeIf(item -> item == null || item.getSubjectCode() == null);
+            return plan;
         } catch (IOException | JsonSyntaxException e) {
-            throw new IllegalStateException("Používateľský plán sa nepodarilo načítať.", e);
+            // poškodený súbor nesmie zhodiť záložku; odloží sa bokom, aby ho ďalšie uloženie neprepísalo
+            LOG.log(Level.WARNING, "Používateľský plán sa nepodarilo načítať, začínam s prázdnym.", e);
+            backupBrokenFile();
+            return new UserStudyPlan();
         }
+    }
+
+    private void backupBrokenFile() {
+        try {
+            Files.move(planFile, planFile.resolveSibling(planFile.getFileName() + ".poskodeny"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Poškodený plán sa nepodarilo odložiť.", e);
+        }
+    }
+
+    private static boolean sameCode(String left, String right) {
+        return left != null && left.equalsIgnoreCase(right);
     }
 
     public void save(UserStudyPlan plan) throws IOException {
@@ -54,7 +77,7 @@ public class UserStudyPlanService {
 
     public void addSubject(UserStudyPlan plan, String code, int year, Semester semester) {
         if (plan.getPlannedSubjects().stream()
-                .anyMatch(item -> item.getSubjectCode().equalsIgnoreCase(code))) {
+                .anyMatch(item -> sameCode(item.getSubjectCode(), code))) {
             return;
         }
         plan.getPlannedSubjects().add(new PlannedSubject(code, year, semester));
@@ -67,6 +90,6 @@ public class UserStudyPlanService {
     }
 
     public void removeSubject(UserStudyPlan plan, String code) {
-        plan.getPlannedSubjects().removeIf(item -> item.getSubjectCode().equalsIgnoreCase(code));
+        plan.getPlannedSubjects().removeIf(item -> sameCode(item.getSubjectCode(), code));
     }
 }

@@ -14,6 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgressServiceTest {
 
+    @Test
+    void parsesExamStartTimeIncludingSingleDigitHours() {
+        assertEquals(java.time.LocalTime.of(8, 0), ProgressService.parseTime("8:00"));
+        assertEquals(java.time.LocalTime.of(7, 30), ProgressService.parseTime(" 07:30 - 09:00"));
+        assertEquals(null, ProgressService.parseTime("ráno"));
+        assertEquals(null, ProgressService.parseTime(null));
+        assertEquals("1,50", ProgressService.formatAverage(1.5));
+    }
+
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 20);
     private final ProgressService service = new ProgressService();
 

@@ -7,6 +7,9 @@ import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Jeden spustený (neviditeľný) Chrome prehliadač prihlásený do AIS2. */
 public final class AisSession implements AutoCloseable {
@@ -17,6 +20,9 @@ public final class AisSession implements AutoCloseable {
     public static final String PREDMETY_URL = BASE_URL + "/ais/apps/student-predmety/sk/";
 
     private static final Duration DEFAULT_WAIT = Duration.ofSeconds(20);
+
+    /** Všetky spustené prehliadače – pri zatvorení aplikácie sa ukončia (inak by Chrome bežal ďalej). */
+    private static final Set<AisSession> OPEN_SESSIONS = ConcurrentHashMap.newKeySet();
 
     private WebDriver driver;
     private final WebDriverWait wait;
@@ -40,7 +46,18 @@ public final class AisSession implements AutoCloseable {
         options.addArguments("--disable-blink-features=AutomationControlled");
         options.addArguments("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                 + "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-        return new AisSession(new ChromeDriver(options));
+        AisSession session = new AisSession(new ChromeDriver(options));
+        OPEN_SESSIONS.add(session);
+        // pre prípad natvrdo ukončenej aplikácie – pri ďalšom štarte sa takýto prehliadač ukončí
+        OrphanBrowserCleanup.forApp().recordOwnProcesses();
+        return session;
+    }
+
+    /** Ukončí všetky ešte otvorené prehliadače (volá sa pri zatvorení aplikácie). */
+    public static void closeAll() {
+        for (AisSession session : new ArrayList<>(OPEN_SESSIONS)) {
+            session.close();
+        }
     }
 
     WebDriver driver() {
@@ -56,7 +73,8 @@ public final class AisSession implements AutoCloseable {
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
+        OPEN_SESSIONS.remove(this);
         if (driver != null) {
             try {
                 driver.quit();

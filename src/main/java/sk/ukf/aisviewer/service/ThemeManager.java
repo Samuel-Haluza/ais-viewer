@@ -24,10 +24,6 @@ public final class ThemeManager {
         return INSTANCE;
     }
 
-    public ThemeManager() {
-        this(Preferences.userNodeForPackage(ThemeManager.class));
-    }
-
     ThemeManager(Preferences preferences) {
         this.preferences = preferences;
         this.currentTheme = readTheme();

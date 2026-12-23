@@ -26,9 +26,7 @@ public class ExportController {
     private StudentInfo studentInfo;
     private LocalCacheService.CacheSnapshot cacheSnapshot;
 
-    /** Export sa spúšťa tlačidlom „Export CSV“ v hornej lište (MainController). */
-    public ExportController() {
-    }
+    // Export sa spúšťa tlačidlom „Export CSV“ v hornej lište (MainController).
 
     public void setExportData(StudentInfo studentInfo,
                               LocalCacheService.CacheSnapshot cacheSnapshot) {

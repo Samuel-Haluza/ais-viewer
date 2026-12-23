@@ -16,6 +16,8 @@ import static sk.ukf.aisviewer.service.ais.AisSession.PREDMETY_URL;
 
 /** Stránka „Skúšky“ v AIS2 – termíny skúšok vrátane miestnosti z detailu termínu. */
 public class ExamsPage extends AisPage {
+    /** Ako dlho čakať na otvorenie detailu termínu (predvolených 20 s by pri 10 skúškach trvalo 200 s). */
+    private static final Duration DETAIL_DIALOG_WAIT = Duration.ofSeconds(4);
 
     public ExamsPage(AisSession session) {
         super(session);
@@ -71,7 +73,8 @@ public class ExamsPage extends AisPage {
             log.info("Načítaných " + exams.size() + " skúšok");
 
         } catch (Exception e) {
-            log.log(Level.FINE, "Detail chyby", e);
+            // bez WARNING by zlyhanie vyzeralo ako „0 skúšok“
+            log.log(Level.WARNING, "Skúšky sa nepodarilo načítať (načítaných " + exams.size() + ").", e);
         }
         return exams;
     }
@@ -122,7 +125,8 @@ public class ExamsPage extends AisPage {
                     "arguments[0].scrollIntoView({block: 'center'});", icon);
             icon.click();
 
-            dialog = wait.until(driver -> {
+            // krátke čakanie: keď sa detail neotvorí, nečaká sa 20 s pri každej skúške
+            dialog = new WebDriverWait(driver, DETAIL_DIALOG_WAIT).until(driver -> {
                 List<WebElement> dialogs = driver.findElements(dialogLocator);
                 for (int i = dialogs.size() - 1; i >= 0; i--) {
                     WebElement candidate = dialogs.get(i);

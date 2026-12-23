@@ -1,6 +1,6 @@
 package sk.ukf.aisviewer.tools;
 
-import com.google.gson.GsonBuilder;
+import sk.ukf.aisviewer.service.AppJson;
 import sk.ukf.aisviewer.model.*;
 import sk.ukf.aisviewer.service.CurriculumCatalogImportService;
 
@@ -25,9 +25,11 @@ public final class CurriculumCatalogImportTool {
                     + " | " + subject.getSemester() + " | " + subject.getEquivalentCodes());
         });
         result.warnings().forEach(warning -> System.err.println("[CATALOG] " + warning));
-        Files.createDirectories(Path.of(args[3]).getParent());
-        Files.writeString(Path.of(args[3]),
-                new GsonBuilder().setPrettyPrinting().create().toJson(result.catalog()));
+        // toAbsolutePath: pri názve bez priečinka (napr. „plan.json“) by getParent() vrátil null
+        Path output = Path.of(args[3]).toAbsolutePath();
+        Files.createDirectories(output.getParent());
+        Files.writeString(output,
+                AppJson.PRETTY.toJson(result.catalog()));
     }
 
     private static StudyPlanCatalog metadata(String code, DegreeLevel level) {

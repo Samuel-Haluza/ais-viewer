@@ -20,16 +20,12 @@ import java.util.List;
 
 public class ScheduleController {
 
-    private static final String[] DAY_NAMES = {"Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok"};
+    private static final String[] DAY_NAMES = {"Pondelok", "Utorok", "Streda", "Štvrtok", "Piatok", "Sobota"};
     private static final int MINUTES_PER_SLOT = 30; // each row = 30 min
     private static final double ROW_HEIGHT = 28;
 
     @FXML private VBox scheduleContainer;
     @FXML private Label scheduleStatusLabel;
-
-    public void displaySchedule(List<ScheduleEntry> entries) {
-        displaySchedule(entries, true);
-    }
 
     /** Pre starší zápisný list AIS rozvrh neponúka – zobrazí sa vysvetlenie namiesto mriežky. */
     public void displaySchedule(List<ScheduleEntry> entries, boolean currentEnrollment) {

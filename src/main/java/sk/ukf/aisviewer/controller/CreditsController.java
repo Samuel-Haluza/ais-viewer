@@ -14,16 +14,18 @@ import sk.ukf.aisviewer.model.StudyPlanCatalog;
 import sk.ukf.aisviewer.model.Subject;
 import sk.ukf.aisviewer.model.SubjectCategory;
 import sk.ukf.aisviewer.service.LocalCacheService;
+import sk.ukf.aisviewer.service.ProgressService;
 import sk.ukf.aisviewer.service.StudyPlanCatalogService;
 import sk.ukf.aisviewer.service.SubjectCompletionService;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 
 public class CreditsController {
+    private static final java.util.logging.Logger LOG = sk.ukf.aisviewer.AppLog.get(CreditsController.class);
 
     @FXML private Label totalCreditsLabel;
     @FXML private Label mandatoryCreditsTotal;
@@ -42,7 +44,6 @@ public class CreditsController {
     private final StudyPlanCatalogService catalogService = new StudyPlanCatalogService();
     private LocalCacheService.CacheSnapshot cacheSnapshot;
     private int acquiredCredits;
-    private String averageGrade = "-";
 
     public void updateCredits(List<Subject> subjects,
                               LocalCacheService.CacheSnapshot cacheSnapshot,
@@ -83,7 +84,6 @@ public class CreditsController {
         yearAvgGradeLabel.setText("-".equals(yearAverage) ? "—" : yearAverage);
         yearAvgHintLabel.setText("-".equals(yearAverage)
                 ? "Vážený priemer, vybraný ročník (zatiaľ bez známok)" : "Vážený priemer, vybraný ročník");
-        averageGrade = calculateWeightedAverage(completedSubjects);
 
         fillYearAverages(studentInfo);
     }
@@ -92,9 +92,6 @@ public class CreditsController {
         return acquiredCredits;
     }
 
-    public String getAverageGrade() {
-        return averageGrade;
-    }
 
     /** Riadok "Povinné predmety   71 / 104" + pruh vo farbe kategórie. */
     private VBox categoryRow(SubjectCategory category, int acquired, int required, String styleClass) {
@@ -126,13 +123,10 @@ public class CreditsController {
                 || studentInfo.getEnrollmentListIds() == null) {
             return;
         }
-        List<String> ids = new ArrayList<>(studentInfo.getEnrollmentListIds());
-        List<String> names = studentInfo.getEnrollmentListNames();
-        ids.sort(Comparator.comparingInt(id -> EnrollmentName.startYear(nameOf(id, ids, names, studentInfo))));
-        for (String id : ids) {
+        for (String id : studentInfo.enrollmentIdsOldestFirst()) {
             LocalCacheService.EnrollmentData data = cacheSnapshot.getEnrollmentData().get(id);
             if (data == null || data.getSubjects() == null) continue;
-            String enrollmentName = nameOf(id, ids, names, studentInfo);
+            String enrollmentName = studentInfo.enrollmentNameOrId(id);
             int studyYear = EnrollmentName.studyYear(EnrollmentName.programCode(enrollmentName));
             String title = (studyYear > 0 ? studyYear + ". ročník" : "Ročník") + ", "
                     + EnrollmentName.academicYear(enrollmentName);
@@ -156,15 +150,11 @@ public class CreditsController {
         }
     }
 
-    private static String nameOf(String id, List<String> sortedIds, List<String> names, StudentInfo info) {
-        int index = info.getEnrollmentListIds().indexOf(id);
-        return names != null && index >= 0 && index < names.size() ? names.get(index) : id;
-    }
-
     private StudyPlanCatalog loadCatalog(StudentInfo studentInfo) {
         try {
             return studentInfo == null ? null : catalogService.loadForStudent(studentInfo).orElse(null);
         } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "Katalóg študijného plánu sa nepodarilo načítať.", e);
             return null;
         }
     }
@@ -173,22 +163,9 @@ public class CreditsController {
         if (subjects == null) {
             return "-";
         }
-        double weightedGradeSum = 0;
-        int gradedCredits = 0;
-        for (Subject subject : subjects) {
-            if (!SubjectCompletionService.isCompleted(subject)) {
-                continue;
-            }
-            double grade = subject.getGradeNumeric();
-            int credits = subject.getCreditsValue();
-            if (grade > 0 && credits > 0) {
-                weightedGradeSum += grade * credits;
-                gradedCredits += credits;
-            }
-        }
-        return gradedCredits > 0
-                ? String.format("%.2f", weightedGradeSum / gradedCredits)
-                : "-";
+        // priemer je 0 len vtedy, keď niet žiadnej známky (známky sú vždy > 0)
+        double average = SubjectCompletionService.weightedAverage(subjects);
+        return average > 0 ? ProgressService.formatAverage(average) : "-";
     }
 
     private List<Subject> getCompletedSubjectsFromAllEnrollments(List<Subject> currentSubjects) {

@@ -23,12 +23,9 @@
     -app-surface: #1c1f24;
     -app-surface-2: #23272d;
     -app-surface-3: #2e333a;
-    -app-card: #1c1f24;
-    -app-row-alt: #1c1f24;
     -app-border: #2c3037;
     -app-border-strong: #6b717b;
     -app-rule: #3c424b;
-    -app-shadow: rgba(0, 0, 0, 0.30);
     /* text */
     -app-text: #e9e6df;
     -app-text-2: #d3cfc6;
@@ -44,17 +41,9 @@
     -app-focus: #8db3e6;
     /* stavové farby (len tam, kde nesú význam) */
     -app-success: #8fc28f;
-    -app-success-strong: #8fc28f;
-    -app-success-soft: #1f2c22;
     -app-warning: #d9b26a;
-    -app-warning-soft: #2f2a1e;
-    -app-purple: #8db3e6;
     -app-error: #ee8d82;
     -app-error-soft: #33201e;
-    /* rozvrh: nepriehľadné tóny, aby mriežka nepresvitala cez text */
-    -app-lecture-bg: #1f2a38;
-    -app-seminar-bg: #1f2c22;
-    -app-other-bg: #2f2a1e;
     /* farby záložiek, kategórií a známok (text aj pruhy, kontrast overený) */
     -app-blue: #8db3e6;   -app-blue-soft: #1f2a38;
     -app-green: #8fc28f;  -app-green-soft: #1f2c22;
@@ -81,12 +70,9 @@
     -app-surface: #fffdf8;
     -app-surface-2: #efebe1;
     -app-surface-3: #e2dccd;
-    -app-card: #fffdf8;
-    -app-row-alt: #fffdf8;
     -app-border: #e2dccd;
     -app-border-strong: #8f8778;
     -app-rule: #cfc8b8;
-    -app-shadow: rgba(29, 31, 36, 0.10);
     -app-text: #1d1f24;
     -app-text-2: #33363d;
     -app-text-3: #4a4e57;
@@ -99,16 +85,9 @@
     -app-accent-soft: #e8ecf2;
     -app-focus: #1f4e8c;
     -app-success: #2f6b3a;
-    -app-success-strong: #2f6b3a;
-    -app-success-soft: #e6efe5;
     -app-warning: #8a5a00;
-    -app-warning-soft: #f3ead8;
-    -app-purple: #1f4e8c;
     -app-error: #a3261b;
     -app-error-soft: #f7e6e2;
-    -app-lecture-bg: #e7ecf3;
-    -app-seminar-bg: #e6efe5;
-    -app-other-bg: #f3ead8;
     -app-blue: #1f4e8c;   -app-blue-soft: #e3eaf4;
     -app-green: #2f6b3a;  -app-green-soft: #e3efe3;
     -app-teal: #1d6b6b;   -app-teal-soft: #e0eeee;
@@ -151,13 +130,6 @@
     -fx-font-family: "Source Serif 4 Semibold";
     -fx-font-size: 17px;
     -fx-text-fill: -app-text;
-}
-
-.section-title {
-    -fx-font-family: "IBM Plex Sans SmBld";
-    -fx-font-size: 13px;
-    -fx-text-fill: -app-text-3;
-    -fx-padding: 8 0 0 0;
 }
 
 .status-label {
@@ -239,7 +211,7 @@
     -fx-padding: 8 13 8 13;
 }
 
-.dialog-secondary-button, .secondary-button {
+.secondary-button {
     -fx-background-color: -app-surface;
 }
 
@@ -248,10 +220,6 @@
    =================================================== */
 .login-root {
     -fx-background-color: -app-bg;
-}
-
-.login-header {
-    -fx-background-color: transparent;
 }
 
 .login-title {
@@ -452,10 +420,6 @@
     -fx-text-fill: -app-text-muted;
     -fx-font-size: 13px;
     -fx-padding: 0;
-}
-
-.mandatory-badge, .optional-badge, .elective-badge {
-    -fx-background-color: transparent;
 }
 
 /* ===================================================
@@ -744,21 +708,6 @@
     -fx-border-width: 2px;
 }
 
-.schedule-entry-lecture {
-    -fx-background-color: -app-lecture-bg;
-    -fx-border-color: -app-accent-text;
-}
-
-.schedule-entry-seminar {
-    -fx-background-color: -app-seminar-bg;
-    -fx-border-color: -app-success;
-}
-
-.schedule-entry-other {
-    -fx-background-color: -app-other-bg;
-    -fx-border-color: -app-warning;
-}
-
 .schedule-entry-name {
     -fx-font-family: "IBM Plex Sans SmBld";
     -fx-text-fill: -app-text;
@@ -789,10 +738,6 @@
     -fx-border-radius: 2px;
     -fx-border-width: 1px;
 }
-
-.legend-lecture { -fx-background-color: -app-lecture-bg; -fx-border-color: -app-accent-text; }
-.legend-seminar { -fx-background-color: -app-seminar-bg; -fx-border-color: -app-success; }
-.legend-other   { -fx-background-color: -app-other-bg;   -fx-border-color: -app-warning; }
 
 .legend-text {
     -fx-text-fill: -app-text-3;
@@ -924,16 +869,8 @@
    =================================================== */
 .grade-chip {
     -fx-background-color: transparent;
-    -fx-padding: 0;
     -fx-font-family: "IBM Plex Sans SmBld";
-    -fx-font-size: 13px;
 }
-
-.grade-a, .grade-b   { -fx-text-fill: -app-success; }
-.grade-c, .grade-d, .grade-e { -fx-text-fill: -app-text; }
-.grade-fx    { -fx-text-fill: -app-error; }
-.grade-abs   { -fx-text-fill: -app-text-3; }
-.grade-other { -fx-text-fill: -app-text-2; }
 
 /* ===================================================
    SKÚŠKY
@@ -982,12 +919,7 @@
 
 .exam-status {
     -fx-font-size: 12px;
-    -fx-padding: 0;
 }
-
-.exam-status-registered { -fx-text-fill: -app-success; }
-.exam-status-cancelled  { -fx-text-fill: -app-error; }
-.exam-status-other      { -fx-text-fill: -app-text-3; }
 
 .exam-countdown {
     -fx-font-family: "IBM Plex Sans SmBld";
@@ -1013,10 +945,6 @@
 
 .category-done {
     -fx-text-fill: -app-success;
-}
-
-.category-bar {
-    -fx-pref-height: 8;
 }
 
 /* ---- Priemer po ročníkoch ---- */
@@ -1123,10 +1051,6 @@
     -fx-font-size: 13px;
 }
 
-.rank-bar {
-    -fx-pref-height: 8;
-}
-
 .rank-hint {
     -fx-text-fill: -app-text-muted;
     -fx-font-size: 12px;
@@ -1173,18 +1097,6 @@
     -fx-border-width: 1px;
 }
 
-.ladder-done {
-    -fx-background-color: -app-accent-soft;
-    -fx-border-color: -app-accent-text;
-    -fx-text-fill: -app-accent-text;
-}
-
-.ladder-current {
-    -fx-background-color: -app-accent;
-    -fx-border-color: -app-accent;
-    -fx-text-fill: white;
-}
-
 .ladder-future {
     -fx-background-color: transparent;
     -fx-border-color: -app-border-strong;
@@ -1203,7 +1115,6 @@
 }
 
 .ladder-line { -fx-background-radius: 0; }
-.ladder-line-done { -fx-background-color: -app-accent-text; }
 .ladder-line-future { -fx-background-color: -app-rule; }
 
 /* ---- štatistiky: neutrálne bloky bez farebných okrajov ---- */
@@ -1238,10 +1149,6 @@
     -fx-font-size: 12px;
 }
 
-.tile-bar-green {
-    -fx-pref-height: 8;
-}
-
 .tile-highlight .tile-heading {
     -fx-text-fill: -app-accent-text;
 }
@@ -1266,7 +1173,6 @@
 
 /* stĺpcový graf známok – jedna farba, rozlíšené písmenom pod stĺpcom */
 .grade-column { -fx-background-radius: 2 2 0 0; -fx-background-color: -app-accent-text; }
-.grade-column-abs { -fx-background-color: -app-border-strong; }
 
 .grade-column-label {
     -fx-text-fill: -app-text-muted;
@@ -1287,10 +1193,6 @@
 .closest-value {
     -fx-text-fill: -app-text-3;
     -fx-font-size: 12px;
-}
-
-.closest-bar {
-    -fx-pref-height: 8;
 }
 
 /* ---- filter kategórií ---- */
@@ -1319,31 +1221,8 @@
 }
 
 /* ---- úspechy ako hustý zoznam ---- */
-.achievement-card {
-    -fx-background-color: -app-border, -app-bg;
-    -fx-background-insets: 0, 0 0 1 0;
-    -fx-padding: 8 0 8 0;
-}
-
-.achievement-maxed .achievement-title {
-    -fx-text-fill: -app-text;
-}
-
 .achievement-card-new .achievement-title {
     -fx-text-fill: -app-accent-text;
-}
-
-.achievement-locked .achievement-title {
-    -fx-text-fill: -app-text-muted;
-}
-
-.achievement-locked .achievement-bar > .bar {
-    -fx-background-color: -app-border-strong;
-}
-
-.achievement-medal {
-    -fx-text-fill: -app-text-3;
-    -fx-font-size: 12px;
 }
 
 .achievement-new {
@@ -1365,7 +1244,7 @@
 }
 
 .achievement-bar {
-    -fx-pref-height: 4;
+    -fx-pref-height: 6;
 }
 
 .achievement-date {
@@ -1388,8 +1267,6 @@
     -fx-border-width: 1px;
 }
 
-.timeline-done    { -fx-background-color: -app-accent-text; -fx-border-color: -app-accent-text; }
-.timeline-partial { -fx-background-color: -app-accent-soft; -fx-border-color: -app-accent-text; }
 .timeline-future  { -fx-background-color: transparent; -fx-border-color: -app-border-strong; }
 
 .timeline-label {
@@ -1409,10 +1286,6 @@
 
 .timeline-line {
     -fx-background-color: -app-rule;
-}
-
-.timeline-line-done {
-    -fx-background-color: -app-accent-text;
 }
 
 
@@ -1611,10 +1484,3 @@
     -fx-text-fill: -app-text-muted;
 }
 
-.achievement-card .achievement-bar {
-    -fx-pref-height: 6;
-}
-
-.achievement-card .achievement-date {
-    -fx-text-fill: -app-text-muted;
-}

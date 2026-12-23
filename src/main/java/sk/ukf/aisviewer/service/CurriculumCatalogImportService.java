@@ -115,8 +115,12 @@ public class CurriculumCatalogImportService {
 
     private static Semester semester(String value) {
         String normalized = normalize(value).toUpperCase(Locale.ROOT);
-        if (normalized.contains("Z")) return Semester.WINTER;
-        if (normalized.contains("L")) return Semester.SUMMER;
+        boolean winter = normalized.contains("Z");
+        boolean summer = normalized.contains("L");
+        // „Z, L“ alebo „ZS/LS“ = oba semestre (predtým vyhral zimný)
+        if (winter && summer) return Semester.BOTH;
+        if (winter) return Semester.WINTER;
+        if (summer) return Semester.SUMMER;
         return Semester.BOTH;
     }
 
